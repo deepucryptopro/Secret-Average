@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract, ContractFactory, ethers, type Eip1193Provider } from "ethers";
+import { BrowserProvider, Contract, ContractFactory, JsonRpcProvider, ethers, type Eip1193Provider } from "ethers";
 import { createInstance, initSDK, SepoliaConfig, type FhevmInstance } from "@zama-fhe/relayer-sdk/web";
 import { decodeRoomCode } from "./roomCode";
 import secretAverageArtifact from "./secretAverageArtifact.json";
@@ -14,6 +14,9 @@ export function isBotAddress(address: string): boolean {
 
 const ENV_CONTRACT_ADDRESS = (import.meta.env.VITE_CONTRACT_ADDRESS ?? "").trim();
 const DEFAULT_SEPOLIA_CONTRACT_ADDRESS = "0xFc8c310B0bf1d4018Ff3742B13c9A5AB4D09995F";
+const SEPOLIA_RPC_URL = (
+  import.meta.env.VITE_SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com"
+).trim();
 const ENV_RELAYER_URL = (import.meta.env.VITE_RELAYER_URL ?? "").trim().replace(/\/+$/, "");
 
 const SECRET_AVERAGE_ABI = [
@@ -86,6 +89,16 @@ declare global {
 }
 
 let fhevmInstancePromise: Promise<FhevmInstance> | null = null;
+let readProviderInstance: JsonRpcProvider | null = null;
+
+function getReadProvider(): JsonRpcProvider {
+  if (!readProviderInstance) {
+    readProviderInstance = new JsonRpcProvider(SEPOLIA_RPC_URL, SEPOLIA_CHAIN_ID, {
+      staticNetwork: true,
+    });
+  }
+  return readProviderInstance;
+}
 
 function getRelayerBaseUrl(): string {
   if (ENV_RELAYER_URL) {
@@ -200,8 +213,7 @@ export async function setStoredContractAddress(address: string): Promise<string>
     throw new Error("Please enter a valid contract address starting with 0x.");
   }
   const checksummed = ethers.getAddress(trimmed);
-  const provider = new BrowserProvider(getEthereumOrThrow());
-  const code = await provider.getCode(checksummed);
+  const code = await getReadProvider().getCode(checksummed);
   if (code === "0x") {
     throw new Error(
       "That looks like a regular wallet address, not a deployed game contract. Click 'Deploy game contract to Sepolia' instead.",
@@ -235,13 +247,12 @@ function getEthereumOrThrow(): NonNullable<Window["ethereum"]> {
 }
 
 async function getFhevmInstance(): Promise<FhevmInstance> {
-  const ethereum = getEthereumOrThrow();
   if (!fhevmInstancePromise) {
     fhevmInstancePromise = (async () => {
       await initSDK();
       return createInstance({
         ...SepoliaConfig,
-        network: ethereum,
+        network: SEPOLIA_RPC_URL,
       });
     })().catch((err) => {
       fhevmInstancePromise = null;
@@ -322,8 +333,23 @@ async function getReadContract(): Promise<Contract> {
   if (!ethers.isAddress(address)) {
     throw new Error("No contract address is set yet. Deploy the contract or paste an existing address.");
   }
-  const provider = new BrowserProvider(getEthereumOrThrow());
-  return new Contract(address, SECRET_AVERAGE_ABI, provider);
+  return new Contract(address, SECRET_AVERAGE_ABI, getReadProvider());
+}
+
+async function assertWalletHasSepoliaEth(signerAddress: string): Promise<void> {
+  try {
+    const balance = await getReadProvider().getBalance(signerAddress);
+    if (balance === 0n) {
+      throw new Error(
+        "Your wallet has 0 Sepolia ETH for gas. Get free test ETH from https://cloud.google.com/application/web3/faucet/ethereum/sepolia and try again.",
+      );
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("0 Sepolia ETH")) {
+      throw err;
+    }
+    // Ignore transient RPC balance check errors and let MetaMask proceed normally
+  }
 }
 
 async function getWriteContract(): Promise<Contract> {
@@ -333,12 +359,14 @@ async function getWriteContract(): Promise<Contract> {
   }
   const provider = new BrowserProvider(getEthereumOrThrow());
   const signer = await provider.getSigner();
+  await assertWalletHasSepoliaEth(await signer.getAddress());
   return new Contract(address, SECRET_AVERAGE_ABI, signer);
 }
 
 export async function deployContractFromWallet(onStatus?: (message: string) => void): Promise<string> {
   const provider = new BrowserProvider(getEthereumOrThrow());
   const signer = await provider.getSigner();
+  await assertWalletHasSepoliaEth(await signer.getAddress());
 
   onStatus?.("Please confirm contract deployment in MetaMask...");
   const factory = new ContractFactory(secretAverageArtifact.abi, secretAverageArtifact.bytecode, signer);
@@ -376,8 +404,7 @@ export async function fetchGameState(
   }
 
   const address = getContractAddress();
-  const provider = new BrowserProvider(getEthereumOrThrow());
-  const code = await provider.getCode(address);
+  const code = await getReadProvider().getCode(address);
   if (code === "0x") {
     clearStoredContractAddress();
     throw new Error(
@@ -717,33 +744,9 @@ export async function decryptAndRevealResult(roundId: number, onStatus?: (messag
   await tx.wait();
 }
 
-export function subscribeContractEvents(onUpdate: () => void): () => void {
-  if (!isContractConfigured() || !hasMetaMask()) {
-    return () => {};
-  }
-
-  let active = true;
-  let contractRef: Contract | null = null;
-
-  void getReadContract()
-    .then((contract) => {
-      if (!active) return;
-      contractRef = contract;
-      void contract.on("RoundOpened", onUpdate);
-      void contract.on("GuessSubmitted", onUpdate);
-      void contract.on("RoundClosed", onUpdate);
-      void contract.on("ResultRevealed", onUpdate);
-    })
-    .catch(() => {
-      // Polling in the UI will still refresh cleanly if event listeners fail.
-    });
-
-  return () => {
-    active = false;
-    if (contractRef) {
-      void contractRef.removeAllListeners();
-    }
-  };
+export function subscribeContractEvents(_onUpdate: () => void): () => void {
+  // Polling in App.tsx keeps state fresh via the read-only Sepolia RPC without eth_newFilter MetaMask noise.
+  return () => {};
 }
 
 export function formatFriendlyError(err: unknown): string {
