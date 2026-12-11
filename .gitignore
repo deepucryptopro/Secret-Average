@@ -1,0 +1,47 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Private Keys & Wallets
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mnemonic
+*privatekey*
+wallet.json
+secrets/
+.secrets
+
+# FHEVM & Hardhat Build / Cache
+fhevmTemp/
+.coverage_artifacts/
+.coverage_cache/
+.coverage_contracts/
+artifacts/
+cache/
+types/
+typechain-types/
+coverage/
+coverage.json
+deployments/
+tmp/
+
+# Frontend Build
+dist/
+build/
+.vite/
+
+# ESP32 / PlatformIO / Arduino
+.pio/
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+*.log
