@@ -45,6 +45,7 @@ export function App() {
   const [durationMinutes, setDurationMinutes] = useState<number>(5);
   const [readyForNewRound, setReadyForNewRound] = useState<boolean>(false);
   const [joinedRoomId, setJoinedRoomId] = useState<number | null>(() => getInitialRoomFromUrl());
+  const [watchedRoundId, setWatchedRoundId] = useState<number | null>(null);
 
   const [wallet, setWallet] = useState<WalletState>(INITIAL_WALLET);
   const [game, setGame] = useState<GameSnapshot | null>(null);
@@ -117,6 +118,13 @@ export function App() {
 
   const secondsLeft = game && game.deadline > 0 ? Math.max(0, game.deadline - nowSeconds) : 0;
 
+  // Remember the active round in this session so if someone clicks Reveal, we show its Result.
+  useEffect(() => {
+    if (game && (game.phase === "open" || game.phase === "closed") && game.roundId > 0) {
+      setWatchedRoundId(game.roundId);
+    }
+  }, [game]);
+
   // Decide which of the 4 steps to display.
   const currentStep: UiStep = useMemo(() => {
     if (!wallet.hasMetaMask || !wallet.address || !wallet.isSepolia || !game || !game.contractConfigured) {
@@ -126,7 +134,15 @@ export function App() {
       return "play";
     }
     if (game.phase === "revealed" && game.result?.isRevealed) {
-      return "result";
+      const userWasInRound = game.players.some(
+        (p) => p.toLowerCase() === wallet.address!.toLowerCase(),
+      );
+      const explicitlyJoined = joinedRoomId === game.roundId || watchedRoundId === game.roundId;
+      if (userWasInRound || explicitlyJoined) {
+        return "result";
+      }
+      // Brand-new visitor who was not in the finished round starts straight at Play!
+      return "play";
     }
     if (game.phase === "closed") {
       return "waiting";
@@ -138,7 +154,7 @@ export function App() {
       return "play";
     }
     return "play";
-  }, [wallet, game, secondsLeft, readyForNewRound]);
+  }, [wallet, game, secondsLeft, readyForNewRound, joinedRoomId, watchedRoundId]);
 
   const hasOpenRound = Boolean(
     game && game.phase === "open" && !game.canStartNewRound && !readyForNewRound,
@@ -329,6 +345,7 @@ export function App() {
             }
             onPlayNewRound={() => {
               setJoinedRoomId(null);
+              setWatchedRoundId(null);
               clearUrlRoomParam();
               setReadyForNewRound(true);
             }}
@@ -346,6 +363,7 @@ export function App() {
             busy={busy}
             onPlayNewRound={() => {
               setJoinedRoomId(null);
+              setWatchedRoundId(null);
               clearUrlRoomParam();
               setReadyForNewRound(true);
             }}
