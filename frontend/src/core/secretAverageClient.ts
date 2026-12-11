@@ -13,6 +13,7 @@ export function isBotAddress(address: string): boolean {
 }
 
 const ENV_CONTRACT_ADDRESS = (import.meta.env.VITE_CONTRACT_ADDRESS ?? "").trim();
+const DEFAULT_SEPOLIA_CONTRACT_ADDRESS = "0xFc8c310B0bf1d4018Ff3742B13c9A5AB4D09995F";
 const ENV_RELAYER_URL = (import.meta.env.VITE_RELAYER_URL ?? "").trim().replace(/\/+$/, "");
 
 const SECRET_AVERAGE_ABI = [
@@ -169,6 +170,9 @@ export function getContractAddress(): string {
   }
   if (ethers.isAddress(ENV_CONTRACT_ADDRESS)) {
     return ethers.getAddress(ENV_CONTRACT_ADDRESS);
+  }
+  if (ethers.isAddress(DEFAULT_SEPOLIA_CONTRACT_ADDRESS)) {
+    return ethers.getAddress(DEFAULT_SEPOLIA_CONTRACT_ADDRESS);
   }
   return "";
 }

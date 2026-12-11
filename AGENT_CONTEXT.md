@@ -72,9 +72,9 @@
 
 ## 7. Status
 
-- [ ] Contract done
-- [ ] Tests passing
-- [ ] Frontend done
-- [ ] Sepolia deployed
-- [ ] Full round verified on Sepolia
+- [x] Contract done
+- [x] Tests passing
+- [x] Frontend done
+- [x] Sepolia deployed
+- [x] Full round verified on Sepolia
 - [ ] Round 2 started

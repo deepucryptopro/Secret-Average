@@ -6,6 +6,7 @@ A confidential multiplayer game built on Zama's **FHEVM** protocol for the **Zam
 - **Secret Guesses:** Each player submits an encrypted number from `0` to `100`
 - **Winning Rule:** Closest guess to **2/3 of the average** wins (ties go to the earliest submitter)
 - **Privacy:** Individual guesses stay encrypted on-chain; only the winner and group average are revealed
+- **Live Sepolia Contract:** [`0xFc8c310B0bf1d4018Ff3742B13c9A5AB4D09995F`](https://sepolia.etherscan.io/address/0xFc8c310B0bf1d4018Ff3742B13c9A5AB4D09995F)
 
 ---
 
