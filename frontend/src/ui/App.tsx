@@ -27,6 +27,7 @@ import { ManualInputSource } from "../inputs/ManualInputSource";
 import { ConnectCard } from "./ConnectCard";
 import { shortAddress } from "./format";
 import { HowItWorks } from "./HowItWorks";
+import { AlertIcon, BoltIcon, BrandMark, ExternalLinkIcon } from "./Icons";
 import { PlayCard } from "./PlayCard";
 import { ResultCard } from "./ResultCard";
 import { StepBar, type UiStep } from "./StepBar";
@@ -141,7 +142,6 @@ export function App() {
       if (userWasInRound || explicitlyJoined) {
         return "result";
       }
-      // Brand-new visitor who was not in the finished round starts straight at Play!
       return "play";
     }
     if (game.phase === "closed") {
@@ -169,7 +169,6 @@ export function App() {
     } catch (err) {
       const raw = err instanceof Error ? err.message : String(err);
       const lower = raw.toLowerCase();
-      // 0x29e3b953 = RoundNotClosed() — happens if reveal is clicked again after the round already revealed.
       if (lower.includes("0x29e3b953") || lower.includes("roundnotclosed")) {
         await refreshAll();
         setError(null);
@@ -219,7 +218,7 @@ export function App() {
   async function handleJoinInput(rawInput: string) {
     const trimmed = rawInput.trim();
     if (ethers.isAddress(trimmed)) {
-      setTxStatus("Checking contract address on Sepolia...");
+      setTxStatus("Checking contract address on Sepolia…");
       await setStoredContractAddress(trimmed);
       setJoinedRoomId(null);
       clearUrlRoomParam();
@@ -227,7 +226,7 @@ export function App() {
     }
 
     const decoded = decodeRoomCode(trimmed);
-    setTxStatus(`Joining Room #${decoded.roundId}...`);
+    setTxStatus(`Joining Room #${decoded.roundId}…`);
     if (decoded.contractAddress) {
       await setStoredContractAddress(decoded.contractAddress);
     }
@@ -235,168 +234,234 @@ export function App() {
     setReadyForNewRound(false);
   }
 
+  const etherscanUrl = activeContractAddress
+    ? `https://sepolia.etherscan.io/address/${activeContractAddress}`
+    : null;
+
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#game-stage">
+        Skip to game
+      </a>
+
       <header className="top-header">
-        <div className="brand">
-          <span className="brand-dot" aria-hidden="true" />
-          <span className="brand-title">Secret Average</span>
-        </div>
-        {wallet.address && (
-          <div className="wallet-badge">
-            {gasless && <span className="net-ok">0-Fee ·</span>}
-            <span className={wallet.isSepolia ? "net-ok" : "net-bad"}>
-              {wallet.isSepolia ? "Sepolia" : "Wrong Network"}
+        <div className="header-inner">
+          <div className="brand">
+            <BrandMark className="brand-mark" />
+            <span className="brand-title" translate="no">
+              Secret Average
             </span>
-            <span>{shortAddress(wallet.address)}</span>
           </div>
-        )}
+
+          <div className="header-meta">
+            {!wallet.address ? (
+              <span className="header-net-label">
+                <span className="status-dot" aria-hidden="true" />
+                Sepolia testnet
+              </span>
+            ) : (
+              <div className="wallet-badge">
+                {gasless && (
+                  <span className="gasless-tag">
+                    <BoltIcon width={13} height={13} />
+                    0-fee
+                  </span>
+                )}
+                <span className={`net-tag ${wallet.isSepolia ? "" : "is-bad"}`}>
+                  <span className={`status-dot ${wallet.isSepolia ? "" : "is-bad"}`} aria-hidden="true" />
+                  <span className="net-tag-text">{wallet.isSepolia ? "Sepolia" : "Wrong network"}</span>
+                </span>
+                <span className="wallet-addr" translate="no">
+                  {shortAddress(wallet.address)}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
       </header>
 
-      <StepBar currentStep={currentStep} />
-
-      <main className="content">
-        {txStatus && (
-          <div className="status-banner" role="status" aria-live="polite">
-            <span className="spinner" aria-hidden="true" />
-            <span>{txStatus}</span>
+      <main className="workspace">
+        <div className="intro-rail">
+          <div className="intro-copy">
+            <h1 className="intro-headline">Closest to two&#8209;thirds wins.</h1>
+            <p className="intro-lead">
+              A confidential multiplayer guessing game on Sepolia. Every guess, sum, and average stays encrypted
+              on-chain — only the verified winner is revealed.
+            </p>
+            <div className="intro-formula">
+              <code translate="no">Dᵢ = |3n·xᵢ − 2S|</code>
+              <span className="formula-note">Encrypted ranking</span>
+            </div>
           </div>
-        )}
 
-        {error && (
-          <div className="notice error" role="alert">
-            {error}
-          </div>
-        )}
+          <StepBar currentStep={currentStep} />
+        </div>
 
-        {currentStep === "connect" && (
-          <ConnectCard
-            wallet={wallet}
-            contractConfigured={Boolean(activeContractAddress) && (game ? game.contractConfigured : true)}
-            busy={busy}
-            onConnect={() =>
-              void runAction(async () => {
-                setTxStatus("Opening MetaMask...");
-                await connectWallet();
-              })
-            }
-            onSwitchToSepolia={() =>
-              void runAction(async () => {
-                setTxStatus("Switching MetaMask to Sepolia...");
-                await switchToSepolia();
-              })
-            }
-            onDeployContract={() =>
-              void runAction(async () => {
+        <div id="game-stage" className="stage-column" key={currentStep}>
+          {txStatus && (
+            <div className="status-banner" role="status" aria-live="polite">
+              <span className="spinner" aria-hidden="true" />
+              <span>{txStatus}</span>
+            </div>
+          )}
+
+          {error && (
+            <div className="notice error" role="alert">
+              <AlertIcon />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {currentStep === "connect" && (
+            <ConnectCard
+              wallet={wallet}
+              contractConfigured={Boolean(activeContractAddress) && (game ? game.contractConfigured : true)}
+              busy={busy}
+              onConnect={() =>
+                void runAction(async () => {
+                  setTxStatus("Opening MetaMask…");
+                  await connectWallet();
+                })
+              }
+              onSwitchToSepolia={() =>
+                void runAction(async () => {
+                  setTxStatus("Switching MetaMask to Sepolia…");
+                  await switchToSepolia();
+                })
+              }
+              onDeployContract={() =>
+                void runAction(async () => {
+                  setJoinedRoomId(null);
+                  clearUrlRoomParam();
+                  await deployContractFromWallet(setTxStatus);
+                })
+              }
+              onJoinOrLoad={(value) =>
+                void runAction(async () => {
+                  await handleJoinInput(value);
+                })
+              }
+            />
+          )}
+
+          {currentStep === "play" && game && (
+            <PlayCard
+              roundId={hasOpenRound ? game.roundId : game.latestRoundId}
+              hasOpenRound={hasOpenRound}
+              gasless={gasless}
+              playerCount={game.playerCount}
+              maxPlayers={game.maxPlayers}
+              secondsLeft={secondsLeft}
+              guess={guess}
+              durationMinutes={durationMinutes}
+              busy={busy}
+              onGuessChange={(val) => inputSource.setGuess(val)}
+              onDurationChange={setDurationMinutes}
+              onStartAndSubmit={submitPlayGuess}
+              onSubmitGuess={submitPlayGuess}
+              onJoinRoomCode={(code) =>
+                void runAction(async () => {
+                  await handleJoinInput(code);
+                })
+              }
+            />
+          )}
+
+          {currentStep === "waiting" && game && (
+            <WaitingCard
+              contractAddress={activeContractAddress}
+              roundId={game.roundId}
+              phase={game.phase}
+              players={game.players}
+              maxPlayers={game.maxPlayers}
+              minPlayers={game.minPlayers}
+              secondsLeft={secondsLeft}
+              userAddress={wallet.address}
+              userSubmitted={game.userSubmitted}
+              busy={busy}
+              onCloseRound={() =>
+                void runAction(async () => {
+                  await closeActiveRound(game.roundId, setTxStatus);
+                })
+              }
+              onFinishWithBot={() =>
+                void runAction(async () => {
+                  await finishRoundWithBot(game.roundId, setTxStatus);
+                })
+              }
+              onRevealResult={() =>
+                void runAction(async () => {
+                  await decryptAndRevealResult(game.roundId, setTxStatus);
+                })
+              }
+              onPlayNewRound={() => {
                 setJoinedRoomId(null);
+                setWatchedRoundId(null);
                 clearUrlRoomParam();
-                await deployContractFromWallet(setTxStatus);
-              })
-            }
-            onJoinOrLoad={(value) =>
-              void runAction(async () => {
-                await handleJoinInput(value);
-              })
-            }
-          />
-        )}
+                setReadyForNewRound(true);
+              }}
+            />
+          )}
 
-        {currentStep === "play" && game && (
-          <PlayCard
-            roundId={hasOpenRound ? game.roundId : game.latestRoundId}
-            hasOpenRound={hasOpenRound}
-            gasless={gasless}
-            playerCount={game.playerCount}
-            maxPlayers={game.maxPlayers}
-            secondsLeft={secondsLeft}
-            guess={guess}
-            durationMinutes={durationMinutes}
-            busy={busy}
-            onGuessChange={(val) => inputSource.setGuess(val)}
-            onDurationChange={setDurationMinutes}
-            onStartAndSubmit={submitPlayGuess}
-            onSubmitGuess={submitPlayGuess}
-            onJoinRoomCode={(code) =>
-              void runAction(async () => {
-                await handleJoinInput(code);
-              })
-            }
-          />
-        )}
-
-        {currentStep === "waiting" && game && (
-          <WaitingCard
-            contractAddress={activeContractAddress}
-            roundId={game.roundId}
-            phase={game.phase}
-            players={game.players}
-            maxPlayers={game.maxPlayers}
-            minPlayers={game.minPlayers}
-            secondsLeft={secondsLeft}
-            userAddress={wallet.address}
-            userSubmitted={game.userSubmitted}
-            busy={busy}
-            onCloseRound={() =>
-              void runAction(async () => {
-                await closeActiveRound(game.roundId, setTxStatus);
-              })
-            }
-            onFinishWithBot={() =>
-              void runAction(async () => {
-                await finishRoundWithBot(game.roundId, setTxStatus);
-              })
-            }
-            onRevealResult={() =>
-              void runAction(async () => {
-                await decryptAndRevealResult(game.roundId, setTxStatus);
-              })
-            }
-            onPlayNewRound={() => {
-              setJoinedRoomId(null);
-              setWatchedRoundId(null);
-              clearUrlRoomParam();
-              setReadyForNewRound(true);
-            }}
-          />
-        )}
-
-        {currentStep === "result" && game && game.result && (
-          <ResultCard
-            roundId={game.roundId}
-            winner={game.result.winner}
-            players={game.players}
-            userAddress={wallet.address}
-            contractAddress={activeContractAddress}
-            busy={busy}
-            onPlayNewRound={() => {
-              setJoinedRoomId(null);
-              setWatchedRoundId(null);
-              clearUrlRoomParam();
-              setReadyForNewRound(true);
-            }}
-          />
-        )}
+          {currentStep === "result" && game && game.result && (
+            <ResultCard
+              roundId={game.roundId}
+              winner={game.result.winner}
+              players={game.players}
+              userAddress={wallet.address}
+              contractAddress={activeContractAddress}
+              busy={busy}
+              onPlayNewRound={() => {
+                setJoinedRoomId(null);
+                setWatchedRoundId(null);
+                clearUrlRoomParam();
+                setReadyForNewRound(true);
+              }}
+            />
+          )}
+        </div>
 
         <HowItWorks />
-        {activeContractAddress && (
-          <p className="hint">
-            Contract on Sepolia: <code>{activeContractAddress}</code>{" "}
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => {
-                clearStoredContractAddress();
-                setJoinedRoomId(null);
-                clearUrlRoomParam();
-                setError(null);
-                void refreshAll();
-              }}
-            >
-              Change
-            </button>
-          </p>
-        )}
       </main>
+
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <div className="footer-contract">
+            <span>Built on Zama FHEVM</span>
+            {activeContractAddress && (
+              <>
+                <span aria-hidden="true">/</span>
+                <code translate="no">{shortAddress(activeContractAddress)}</code>
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => {
+                    clearStoredContractAddress();
+                    setJoinedRoomId(null);
+                    clearUrlRoomParam();
+                    setError(null);
+                    void refreshAll();
+                  }}
+                >
+                  Change
+                </button>
+              </>
+            )}
+          </div>
+          <div className="footer-links">
+            {etherscanUrl && (
+              <a className="footer-link" href={etherscanUrl} target="_blank" rel="noreferrer">
+                <span>Sepolia Etherscan</span>
+                <ExternalLinkIcon width={13} height={13} />
+              </a>
+            )}
+            <a className="footer-link" href="https://docs.zama.org/protocol" target="_blank" rel="noreferrer">
+              <span>Zama Docs</span>
+              <ExternalLinkIcon width={13} height={13} />
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

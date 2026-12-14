@@ -1,6 +1,6 @@
 export function shortAddress(address: string): string {
   if (address.length < 12) return address;
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
 export function formatCountdown(secondsLeft: number): string {

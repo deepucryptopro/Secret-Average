@@ -1,5 +1,6 @@
 import { isBotAddress } from "../core/secretAverageClient";
 import { shortAddress } from "./format";
+import { BotIcon, ExternalLinkIcon, LockIcon, ShieldCheckIcon, UsersIcon } from "./Icons";
 
 interface ResultCardProps {
   roundId: number;
@@ -25,61 +26,89 @@ export function ResultCard({
   const etherscanUrl = contractAddress ? `https://sepolia.etherscan.io/address/${contractAddress}` : null;
 
   return (
-    <section className="card main-card">
-      <div className="meta-row">
-        <span className="pill">Round #{roundId}</span>
-        <span className="pill">{players.length} players</span>
-        <span className="pill">Zama KMS verified</span>
-      </div>
-
-      <h1>{youWon ? `You won Round #${roundId}` : `Round #${roundId} result`}</h1>
-
-      <div className="winner-highlight">
-        <span className="winner-label">
-          Winner {youWon ? "(You!)" : botWon ? "(On-Chain Bot)" : ""}
+    <section className="game-stage">
+      <div className="meta-strip">
+        <span className="meta-stat">
+          Round <strong>#{roundId}</strong>
         </span>
-        <strong className="winner-address">{botWon ? "Encrypted Bot 🤖" : shortAddress(winner)}</strong>
-        <span className="winner-full">{botWon ? "On-chain encrypted random player" : winner}</span>
+        <span className="meta-stat">
+          <UsersIcon width={15} height={15} />
+          <strong>{players.length}</strong> players
+        </span>
+        <span className="meta-stat is-accent">
+          <ShieldCheckIcon width={15} height={15} />
+          KMS verified
+        </span>
       </div>
 
-      <div className="stats-grid">
-        <div className="stat-box">
-          <span className="stat-label">Group Average</span>
-          <strong className="stat-value stat-encrypted">Encrypted 🔒</strong>
-          <span className="stat-sub">Stays encrypted on-chain</span>
+      <div className="stage-header">
+        <h2 className="stage-title">{youWon ? `You won Round #${roundId}` : `Round #${roundId} result`}</h2>
+      </div>
+
+      <div className="winner-panel">
+        <span className="winner-label">
+          {youWon ? "Winning wallet (You)" : botWon ? "Winning player (On-chain bot)" : "Winning wallet"}
+        </span>
+        <strong className="winner-address" translate={botWon ? undefined : "no"}>
+          {botWon ? (
+            <>
+              <BotIcon width={24} height={24} />
+              Encrypted Bot
+            </>
+          ) : (
+            shortAddress(winner)
+          )}
+        </strong>
+        <span className="winner-full" translate={botWon ? undefined : "no"}>
+          {botWon ? "Generated with on-chain encrypted randomness" : winner}
+        </span>
+      </div>
+
+      <div className="privacy-rows">
+        <div className="privacy-cell">
+          <span className="privacy-label">Group average</span>
+          <strong className="privacy-state">
+            <LockIcon width={15} height={15} />
+            Encrypted
+          </strong>
+          <span className="privacy-sub">Stays encrypted on-chain</span>
         </div>
-        <div className="stat-box">
-          <span className="stat-label">Target (2/3 of Average)</span>
-          <strong className="stat-value stat-encrypted">Encrypted 🔒</strong>
-          <span className="stat-sub">Computed privately on-chain</span>
+        <div className="privacy-cell">
+          <span className="privacy-label">Target (2/3 of average)</span>
+          <strong className="privacy-state">
+            <LockIcon width={15} height={15} />
+            Encrypted
+          </strong>
+          <span className="privacy-sub">Computed privately via FHE</span>
         </div>
       </div>
 
-      <div className="verify-box" aria-label="Verification source">
-        <h2 className="verify-title">Who verified this winner?</h2>
+      <div className="verify-section" aria-labelledby="verify-heading">
+        <h3 id="verify-heading" className="verify-heading">
+          <ShieldCheckIcon width={16} height={16} />
+          Who verified this winner?
+        </h3>
         <ul className="verify-list">
           <li>
-            <strong>Computed by Zama FHEVM (Sepolia):</strong> The smart contract picks the closest player using
-            encrypted math (<code>Dᵢ = |3n·xᵢ − 2S|</code>) without reading anyone&apos;s guess.
+            <strong>Computed by Zama FHEVM (Sepolia):</strong> The contract ranks distances using encrypted math{" "}
+            <code translate="no">Dᵢ = |3n·xᵢ − 2S|</code> without decrypting any player’s guess.
           </li>
           <li>
-            <strong>Verified by Zama KMS:</strong> Zama&apos;s Key Management Service signs a cryptographic decryption
-            proof, and the contract checks it on-chain via <code>FHE.checkSignatures(...)</code> before saving the
-            winner. Nobody — not even the app owner — can fake or edit this result.
+            <strong>Signed by Zama KMS:</strong> The Key Management Service returns a cryptographic proof checked
+            on-chain by <code translate="no">FHE.checkSignatures(…)</code> before saving the winner. Nobody — not even
+            the deployer — can alter the outcome.
           </li>
           <li>
-            <strong>Individual guesses:</strong> Stay encrypted on Sepolia and are never decrypted.
+            <strong>Permanent secrecy:</strong> Every individual guess, the sum, average, and 2/3 target stay encrypted
+            forever.
           </li>
         </ul>
         {etherscanUrl && (
           <a className="verify-link" href={etherscanUrl} target="_blank" rel="noreferrer">
-            Verify smart contract &amp; proof transactions on Sepolia Etherscan ↗
+            <span>Inspect contract &amp; proof transactions on Sepolia Etherscan</span>
+            <ExternalLinkIcon width={14} height={14} />
           </a>
         )}
-        <p className="verify-note">
-          Full on-chain privacy: Every individual guess, the group sum, the average, and the 2/3 target stay
-          permanently encrypted on Sepolia. Only the verified winner is decrypted and stored on-chain.
-        </p>
       </div>
 
       <button className="btn-primary" type="button" onClick={onPlayNewRound} disabled={busy}>
