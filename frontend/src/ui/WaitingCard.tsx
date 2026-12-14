@@ -1,8 +1,8 @@
 import { useState } from "react";
+import { ArrowRight, Bot, Check, Circle, Copy, Cpu, Link2, LockKeyhole, ShieldCheck, Timer } from "lucide-react";
 import { buildInviteLink, encodeRoomCode } from "../core/roomCode";
 import { isBotAddress, type RoundPhase } from "../core/secretAverageClient";
 import { formatCountdown, shortAddress } from "./format";
-import { BotIcon, CheckIcon, ClockIcon, CopyIcon, LockIcon, ShieldCheckIcon, UsersIcon } from "./Icons";
 
 interface WaitingCardProps {
   contractAddress: string;
@@ -30,7 +30,6 @@ export function WaitingCard({
   minPlayers,
   secondsLeft,
   userAddress,
-  userSubmitted,
   busy,
   onCloseRound,
   onFinishWithBot,
@@ -50,6 +49,10 @@ export function WaitingCard({
   const roomCode = encodeRoomCode(contractAddress, roundId);
   const inviteLink = buildInviteLink(contractAddress, roundId);
 
+  const visibleSlotsCount = Math.min(maxPlayers, Math.max(4, playerCount + 2));
+  const emptyRowsCount = Math.max(0, visibleSlotsCount - playerCount);
+  const hiddenExtraSlots = Math.max(0, maxPlayers - visibleSlotsCount);
+
   function copyText(text: string, kind: "code" | "link") {
     if (!text || typeof navigator === "undefined" || !navigator.clipboard) return;
     void navigator.clipboard.writeText(text).then(() => {
@@ -59,135 +62,135 @@ export function WaitingCard({
   }
 
   return (
-    <section className="game-stage">
-      <div className="meta-strip">
-        <span className="meta-stat">
-          Round <strong>#{roundId}</strong>
-        </span>
-        <span className="meta-stat">
-          <UsersIcon width={15} height={15} />
-          <strong>
-            {playerCount}/{maxPlayers}
-          </strong>{" "}
-          players
-        </span>
-        <span className="meta-stat">
-          <ClockIcon width={15} height={15} />
-          <strong>{isTimeUp ? "Time’s up" : formatCountdown(secondsLeft)}</strong>
+    <section className="stage-card">
+      <div className="card-topbar">
+        <div className="card-topbar-left">
+          <span className="topbar-round">Round #{roundId}</span>
+          <span className="topbar-sep" aria-hidden="true" />
+          <span>
+            <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{playerCount}</strong>/{maxPlayers} players
+          </span>
+        </div>
+        <span className="topbar-timer">
+          <Timer size={15} strokeWidth={1.9} aria-hidden="true" />
+          <span>{phase === "closed" ? "Closed" : formatCountdown(secondsLeft)}</span>
         </span>
       </div>
 
-      {userSubmitted && (
-        <div className="notice success" role="status" aria-live="polite">
-          <CheckIcon />
-          <span>Your guess is encrypted and locked on Sepolia.</span>
-        </div>
+      <div className="stage-title-row">
+        <LockKeyhole size={26} strokeWidth={1.9} className="stage-title-icon" aria-hidden="true" />
+        <h1 className="stage-title">
+          {phase === "closed" ? "Ready to verify winner." : "Your move is locked."}
+        </h1>
+      </div>
+      <p className="stage-sub">
+        {phase === "closed"
+          ? "The round is closed. Fetch the Zama KMS proof to verify and publish the winner."
+          : emptyAndExpired
+            ? "No players joined before the timer ended."
+            : "Waiting for the round to close. All guesses stay encrypted on-chain."}
+      </p>
+
+      <div className="waiting-head-row">
+        <strong>Players in this round</strong>
+        {phase === "open" && !isTimeUp && !isFull && roomCode && (
+          <button type="button" className="btn-link" onClick={() => copyText(inviteLink, "link")}>
+            {copiedType === "link" ? "Invite link copied" : "Invite more players"}
+          </button>
+        )}
+      </div>
+
+      <ul className="player-rows" aria-label="Players in this round">
+        {players.map((addr, idx) => {
+          const isBot = isBotAddress(addr);
+          const isYou = Boolean(userAddress && addr.toLowerCase() === userAddress.toLowerCase());
+          return (
+            <li key={addr} className={`p-row ${isYou ? "is-you" : ""}`}>
+              <span className="p-row-left">
+                {isBot ? (
+                  <Bot size={15} strokeWidth={1.85} aria-hidden="true" />
+                ) : (
+                  <LockKeyhole size={15} strokeWidth={1.85} aria-hidden="true" />
+                )}
+                <span className="p-addr" translate={isBot ? undefined : "no"}>
+                  {isBot ? "Encrypted Bot" : isYou ? shortAddress(addr) : `Encrypted Player #${idx + 1}`}
+                </span>
+                {isYou && <span className="p-you-tag">You</span>}
+              </span>
+              <span className="p-encrypted">
+                <LockKeyhole size={12} strokeWidth={1.9} aria-hidden="true" />
+                <span>Encrypted</span>
+              </span>
+            </li>
+          );
+        })}
+
+        {Array.from({ length: emptyRowsCount }, (_, i) => (
+          <li key={`empty-${i}`} className="p-row is-waiting">
+            <span className="p-row-left">
+              <Circle size={13} strokeWidth={1.6} aria-hidden="true" />
+              <span>Waiting for player…</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {hiddenExtraSlots > 0 && (
+        <p className="p-more-note">+{hiddenExtraSlots} more open slots in this round (max {maxPlayers})</p>
       )}
 
-      <div className="stage-header">
-        <h2 className="stage-title">
-          {phase === "closed" ? "Ready to reveal winner" : "Waiting for round to close"}
-        </h2>
-        <p className="stage-lead">
-          {phase === "closed"
-            ? "Encrypted scoring is complete. Fetch the Zama KMS proof to verify and publish the winner."
-            : emptyAndExpired
-              ? "No players joined before the timer ended."
-              : "All guesses, the group sum, and the average stay encrypted on-chain permanently."}
-        </p>
-      </div>
-
       {phase === "open" && !isTimeUp && !isFull && roomCode && (
-        <div className="invite-section">
-          <div className="invite-head">
-            <span className="invite-title">Invite a player to this round</span>
-            <span className="invite-sub">Anyone with this code or link can join Round #{roundId}.</span>
-          </div>
-          <code className="room-code-display" translate="no">
+        <>
+          <div className="room-code-inline" translate="no">
             {roomCode}
-          </code>
-          <div className="invite-actions">
+          </div>
+          <div className="invite-bar">
             <button type="button" className="btn-secondary" onClick={() => copyText(roomCode, "code")}>
-              {copiedType === "code" ? <CheckIcon width={15} height={15} /> : <CopyIcon width={15} height={15} />}
+              {copiedType === "code" ? (
+                <Check size={15} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Copy size={15} strokeWidth={1.8} aria-hidden="true" />
+              )}
               <span>{copiedType === "code" ? "Copied code" : "Copy room code"}</span>
             </button>
             <button type="button" className="btn-secondary" onClick={() => copyText(inviteLink, "link")}>
-              {copiedType === "link" ? <CheckIcon width={15} height={15} /> : <CopyIcon width={15} height={15} />}
+              {copiedType === "link" ? (
+                <Check size={15} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Link2 size={15} strokeWidth={1.8} aria-hidden="true" />
+              )}
               <span>{copiedType === "link" ? "Copied link" : "Copy invite link"}</span>
             </button>
           </div>
-        </div>
+        </>
       )}
-
-      <div className="ledger-head">
-        <span>Submitted players</span>
-        <span>Status</span>
-      </div>
-      <ul className="players-list" aria-label="Submitted players">
-        {players.length === 0 ? (
-          <li className="player-row is-empty">No players submitted yet.</li>
-        ) : (
-          players.map((addr, idx) => {
-            const isBot = isBotAddress(addr);
-            const isYou = Boolean(userAddress && addr.toLowerCase() === userAddress.toLowerCase());
-            return (
-              <li key={addr} className="player-row">
-                <span className="player-identity">
-                  <span className="player-idx">#{idx + 1}</span>
-                  <span className={`player-addr ${isBot ? "is-bot" : ""}`} translate={isBot ? undefined : "no"}>
-                    {isBot ? (
-                      <>
-                        <BotIcon width={15} height={15} />
-                        Encrypted Bot
-                      </>
-                    ) : (
-                      shortAddress(addr)
-                    )}
-                  </span>
-                  {isYou && <span className="you-tag">You</span>}
-                </span>
-                <span className="hidden-badge">
-                  <LockIcon width={13} height={13} />
-                  Encrypted
-                </span>
-              </li>
-            );
-          })
-        )}
-      </ul>
 
       {phase === "closed" ? (
         <button className="btn-primary" type="button" onClick={onRevealResult} disabled={busy}>
-          <ShieldCheckIcon width={16} height={16} />
-          <span>{busy ? "Decrypting and verifying…" : "Reveal winner"}</span>
+          <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />
+          <span>{busy ? "Verifying winner…" : "Reveal verified winner"}</span>
         </button>
       ) : emptyAndExpired ? (
         <button className="btn-primary" type="button" onClick={onPlayNewRound} disabled={busy}>
-          Play new round
+          <span>Play another round</span>
+          <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
         </button>
       ) : onlyOnePlayer ? (
-        <>
-          <button className="btn-primary" type="button" onClick={onFinishWithBot} disabled={busy}>
-            <BotIcon width={16} height={16} />
-            <span>{busy ? "Adding bot and closing…" : "Finish with Encrypted Bot"}</span>
-          </button>
-          <p className="hint">
-            Share the room code above to wait for another player, or close solo against the encrypted on-chain bot now.
-          </p>
-        </>
+        <button className="btn-primary" type="button" onClick={onFinishWithBot} disabled={busy}>
+          <Bot size={16} strokeWidth={2} aria-hidden="true" />
+          <span>{busy ? "Adding bot & closing…" : "Finish with Encrypted Bot"}</span>
+        </button>
       ) : (
-        <>
-          <button className="btn-primary" type="button" onClick={onCloseRound} disabled={busy || !canClose}>
-            {busy ? "Closing round…" : "Close round"}
-          </button>
-          {!canClose && (
-            <p className="hint">
-              {!hasEnoughPlayers
-                ? `Need at least ${minPlayers} players before closing.`
-                : "Close the round once the timer hits 00:00 or 8 players join."}
-            </p>
-          )}
-        </>
+        <button className="btn-primary" type="button" onClick={onCloseRound} disabled={busy || !canClose}>
+          <Cpu size={16} strokeWidth={2} aria-hidden="true" />
+          <span>
+            {busy
+              ? "Closing round…"
+              : canClose
+                ? "Close round"
+                : `Close round (wait for ${isTimeUp ? "2 players" : "timer"})`}
+          </span>
+        </button>
       )}
     </section>
   );

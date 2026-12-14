@@ -1,0 +1,77 @@
+/* Central Design Tokens — Secret Average */
+
+:root {
+  color-scheme: dark;
+
+  /* Core Palette */
+  --background: #08090C;
+  --surface: #0F1217;
+  --surface-elevated: #161B23;
+  --border: #252C37;
+  --border-subtle: rgba(245, 247, 250, 0.08);
+  --accent: #F5C842;
+  --accent-hover: #FFDA66;
+  --accent-dim: #C9A02E;
+  --text-primary: #F5F7FA;
+  --text-secondary: #98A3B3;
+  --text-muted: #6C7685;
+  --success: #36D6AE;
+  --error: #FF727D;
+
+  /* Derived Functional Tints */
+  --accent-tint: rgba(245, 200, 66, 0.1);
+  --accent-glow: rgba(245, 200, 66, 0.22);
+  --accent-glow-strong: rgba(245, 200, 66, 0.36);
+  --accent-border: rgba(245, 200, 66, 0.55);
+  --success-tint: rgba(54, 214, 174, 0.09);
+  --success-border: rgba(54, 214, 174, 0.34);
+  --error-tint: rgba(255, 114, 125, 0.1);
+  --error-border: rgba(255, 114, 125, 0.42);
+
+  /* Typography */
+  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type Scale */
+  --text-hero: clamp(2.5rem, 4.6vw, 3.85rem);
+  --text-screen: clamp(1.65rem, 2.3vw, 2.05rem);
+  --text-section: 1.0625rem;
+  --text-body: 0.96875rem;
+  --text-button: 0.9375rem;
+  --text-meta: 0.8125rem;
+  --text-micro: 0.75rem;
+  --text-number: clamp(3.6rem, 5.5vw, 4.75rem);
+
+  /* Spacing (8px base, 4px subdivision) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  /* Layout */
+  --container-max: 1180px;
+  --header-h: 64px;
+
+  /* Motion */
+  --dur-hover: 150ms;
+  --dur-press: 100ms;
+  --dur-screen: 250ms;
+  --dur-number: 150ms;
+  --dur-encrypt: 600ms;
+  --dur-player: 250ms;
+  --dur-result: 800ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}

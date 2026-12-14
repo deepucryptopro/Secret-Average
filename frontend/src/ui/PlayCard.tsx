@@ -1,6 +1,5 @@
 import { useState, type CSSProperties } from "react";
-import { formatCountdown } from "./format";
-import { BoltIcon, ClockIcon, LockIcon, MinusIcon, PlusIcon, UsersIcon } from "./Icons";
+import { LockKeyhole, Minus, Plus, Zap } from "lucide-react";
 
 interface PlayCardProps {
   roundId: number;
@@ -25,7 +24,6 @@ export function PlayCard({
   gasless,
   playerCount,
   maxPlayers,
-  secondsLeft,
   guess,
   durationMinutes,
   busy,
@@ -46,72 +44,36 @@ export function PlayCard({
   const sliderStyle = { "--pct": `${clampedGuess}%` } as CSSProperties;
 
   return (
-    <section className="game-stage">
-      <div className="meta-strip">
-        {hasOpenRound ? (
-          <>
-            <span className="meta-stat">
-              Round <strong>#{roundId}</strong>
+    <section className="stage-card">
+      <div className="card-topbar">
+        <div className="card-topbar-left">
+          <span className="topbar-round">Round #{hasOpenRound ? roundId : roundId + 1}</span>
+          <span className="topbar-sep" aria-hidden="true" />
+          {gasless ? (
+            <span style={{ color: "var(--accent)", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <Zap size={13} strokeWidth={1.75} aria-hidden="true" />
+              0-fee signature
             </span>
-            <span className="meta-stat">
-              <UsersIcon width={15} height={15} />
-              <strong>
-                {playerCount}/{maxPlayers}
-              </strong>{" "}
-              players
-            </span>
-            <span className="meta-stat">
-              <ClockIcon width={15} height={15} />
-              <strong>{formatCountdown(secondsLeft)}</strong> left
-            </span>
-            {gasless && (
-              <span className="meta-stat is-accent">
-                <BoltIcon width={14} height={14} />
-                0-fee mode
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className="meta-stat">
-              New round <strong>#{roundId + 1}</strong>
-            </span>
-            <span className={`meta-stat ${gasless ? "is-accent" : ""}`}>
-              {gasless ? (
-                <>
-                  <BoltIcon width={14} height={14} />
-                  Gasless (0 ETH fee)
-                </>
-              ) : (
-                "1 MetaMask approval"
-              )}
-            </span>
-          </>
-        )}
+          ) : (
+            <span>{hasOpenRound ? `${playerCount}/${maxPlayers} players` : "1 MetaMask approval"}</span>
+          )}
+        </div>
       </div>
 
-      <div className="stage-header">
-        <h2 className="stage-title">Pick your secret guess</h2>
-        <p className="stage-lead">
-          {gasless
-            ? "Choose a whole number from 0 to 100. You will sign one free message — zero gas fees."
-            : hasOpenRound
-              ? "Choose any whole number from 0 to 100. It is encrypted before leaving your browser."
-              : "Choose your secret number and round timer. Starting the round and locking your guess happen in one MetaMask approval."}
-        </p>
-      </div>
+      <h1 className="stage-title">Make your move.</h1>
+      <p className="stage-sub">Choose a number between 0 and 100. Nobody can see your guess.</p>
 
       {!hasOpenRound && (
-        <div>
-          <span className="field-label" id="duration-label">
+        <div className="timer-row">
+          <span className="field-label" id="round-timer-lbl">
             Round timer
           </span>
-          <div className="duration-row" role="group" aria-labelledby="duration-label">
+          <div className="timer-buttons" role="group" aria-labelledby="round-timer-lbl">
             {[2, 5, 10].map((mins) => (
               <button
                 key={mins}
                 type="button"
-                className={`chip ${durationMinutes === mins ? "is-selected" : ""}`}
+                className={`timer-btn ${durationMinutes === mins ? "is-selected" : ""}`}
                 onClick={() => onDurationChange(mins)}
                 disabled={busy}
                 aria-pressed={durationMinutes === mins}
@@ -123,24 +85,22 @@ export function PlayCard({
         </div>
       )}
 
-      <div className="dial-section">
-        <div className="dial-top">
-          <div className="dial-readout-group">
-            <span className="dial-caption">Selected number</span>
-            <output className="dial-readout" htmlFor="guess-range-input" aria-live="polite">
-              {clampedGuess}
-            </output>
-          </div>
+      <div className="picker-panel">
+        <span className="field-label">Your number</span>
+        <div className="picker-top">
+          <output key={clampedGuess} className="picker-big" htmlFor="guess-range-input" aria-live="polite">
+            {clampedGuess}
+          </output>
 
-          <div className="dial-controls">
+          <div className="stepper-box">
             <button
               type="button"
-              className="step-btn"
+              className="stepper-btn"
               onClick={() => updateGuess(clampedGuess - 1)}
               disabled={busy || clampedGuess <= 0}
               aria-label="Decrease guess by 1"
             >
-              <MinusIcon width={16} height={16} />
+              <Minus size={16} strokeWidth={2} aria-hidden="true" />
             </button>
             <input
               id="guess-number-input"
@@ -154,46 +114,40 @@ export function PlayCard({
               onChange={(e) => updateGuess(Number(e.target.value))}
               disabled={busy}
               aria-label="Exact number from 0 to 100"
-              className="number-input"
+              className="stepper-input"
             />
             <button
               type="button"
-              className="step-btn"
+              className="stepper-btn"
               onClick={() => updateGuess(clampedGuess + 1)}
               disabled={busy || clampedGuess >= 100}
               aria-label="Increase guess by 1"
             >
-              <PlusIcon width={16} height={16} />
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="slider-wrap">
-          <input
-            id="guess-range-input"
-            type="range"
-            min={0}
-            max={100}
-            step={1}
-            value={clampedGuess}
-            onChange={(e) => updateGuess(Number(e.target.value))}
-            disabled={busy}
-            aria-label="Guess slider from 0 to 100"
-            className="guess-slider"
-            style={sliderStyle}
-          />
-          <div className="ruler-ticks" aria-hidden="true">
-            <span>0</span>
-            <span>25</span>
-            <span>50</span>
-            <span>75</span>
-            <span>100</span>
-          </div>
+        <input
+          id="guess-range-input"
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={clampedGuess}
+          onChange={(e) => updateGuess(Number(e.target.value))}
+          disabled={busy}
+          aria-label="Guess slider from 0 to 100"
+          className="gold-slider"
+          style={sliderStyle}
+        />
+        <div className="scale-labels" aria-hidden="true">
+          <span>0</span>
+          <span>25</span>
+          <span>50</span>
+          <span>75</span>
+          <span>100</span>
         </div>
-        <p className="ruler-hint">
-          If everyone guesses randomly around 50, two-thirds of the average starts near 33 — then drops lower as players
-          think ahead.
-        </p>
       </div>
 
       <button
@@ -202,45 +156,36 @@ export function PlayCard({
         onClick={hasOpenRound ? onSubmitGuess : onStartAndSubmit}
         disabled={busy}
       >
-        <LockIcon width={16} height={16} />
-        <span>
-          {busy
-            ? "Encrypting and sending…"
-            : hasOpenRound
-              ? "Lock in my secret guess"
-              : "Start & lock in my secret guess"}
-        </span>
+        <LockKeyhole size={16} strokeWidth={2} aria-hidden="true" />
+        <span>{busy ? "Encrypting & locking…" : "Encrypt & lock guess"}</span>
       </button>
 
-      <div className="secondary-section">
-        <label htmlFor="join-room-input" className="field-label">
-          Or join a friend’s room code
-        </label>
-        <div className="input-row">
-          <input
-            id="join-room-input"
-            name="roomCode"
-            type="text"
-            autoComplete="off"
-            spellCheck={false}
-            value={roomInput}
-            onChange={(e) => setRoomInput(e.target.value)}
-            placeholder="Paste SA-… room code or invite link"
-            disabled={busy}
-            className="text-input"
-          />
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              onJoinRoomCode(roomInput);
-              setRoomInput("");
-            }}
-            disabled={busy || !roomInput.trim()}
-          >
-            Join
-          </button>
-        </div>
+      <div className="join-divider">or join an existing round</div>
+      <div className="input-row">
+        <input
+          id="join-room-input"
+          name="roomCode"
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          value={roomInput}
+          onChange={(e) => setRoomInput(e.target.value)}
+          placeholder="Paste room code (e.g. SA-4C16…)"
+          disabled={busy}
+          className="text-input"
+          aria-label="Room code or invite link"
+        />
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => {
+            onJoinRoomCode(roomInput);
+            setRoomInput("");
+          }}
+          disabled={busy || !roomInput.trim()}
+        >
+          Join
+        </button>
       </div>
     </section>
   );

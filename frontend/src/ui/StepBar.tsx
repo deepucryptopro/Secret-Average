@@ -1,12 +1,12 @@
-import { CheckIcon } from "./Icons";
+import { Check } from "lucide-react";
 
 export type UiStep = "connect" | "play" | "waiting" | "result";
 
-const STEPS: { key: UiStep; label: string; desc: string }[] = [
-  { key: "connect", label: "Connect", desc: "Wallet on Sepolia" },
-  { key: "play", label: "Play", desc: "Encrypt guess (0–100)" },
-  { key: "waiting", label: "Waiting", desc: "Invite or add bot" },
-  { key: "result", label: "Result", desc: "KMS-verified winner" },
+const STEPS: { key: UiStep; label: string; sub: string }[] = [
+  { key: "connect", label: "Connect", sub: "Wallet connected" },
+  { key: "play", label: "Play", sub: "Pick your number" },
+  { key: "waiting", label: "Waiting", sub: "Other players join" },
+  { key: "result", label: "Result", sub: "KMS-verified winner" },
 ];
 
 interface StepBarProps {
@@ -18,8 +18,8 @@ export function StepBar({ currentStep }: StepBarProps) {
 
   return (
     <nav aria-label="Game progress" className="step-bar">
-      <div className="step-track" aria-hidden="true">
-        <div className={`step-track-fill is-p${activeIndex}`} />
+      <div className="step-line" aria-hidden="true">
+        <div className={`step-line-fill is-p${activeIndex}`} />
       </div>
       {STEPS.map((step, index) => {
         const isActive = index === activeIndex;
@@ -27,15 +27,19 @@ export function StepBar({ currentStep }: StepBarProps) {
         return (
           <div
             key={step.key}
-            className={`step-item ${isActive ? "is-active" : ""} ${isDone ? "is-done" : ""}`}
+            className={`step-node ${isActive ? "is-active" : ""} ${isDone ? "is-done" : ""}`}
             aria-current={isActive ? "step" : undefined}
           >
-            <span className="step-marker" aria-hidden="true">
-              {isDone ? <CheckIcon width={13} height={13} strokeWidth={2.25} /> : index + 1}
+            <span className="step-circle" aria-hidden="true">
+              {isDone || (isActive && step.key === "play") ? (
+                <Check size={14} strokeWidth={2.5} />
+              ) : (
+                index + 1
+              )}
             </span>
-            <span className="step-meta">
+            <span className="step-copy">
               <span className="step-label">{step.label}</span>
-              <span className="step-desc">{step.desc}</span>
+              <span className="step-sub">{step.sub}</span>
             </span>
           </div>
         );
