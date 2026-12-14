@@ -2,26 +2,38 @@
 
 A confidential multiplayer game built on Zama's **FHEVM** protocol for the **Zama Developer Program Season 5 (Confidential Gaming)**.
 
-- **Players:** 2 to 8 players per round
-- **Secret Guesses:** Each player submits an encrypted number from `0` to `100`
-- **Winning Rule:** Closest guess to **2/3 of the average** wins (ties go to the earliest submitter)
-- **Privacy:** Individual guesses stay encrypted on-chain; only the winner and group average are revealed
-- **Live Sepolia Contract:** [`0xFc8c310B0bf1d4018Ff3742B13c9A5AB4D09995F`](https://sepolia.etherscan.io/address/0xFc8c310B0bf1d4018Ff3742B13c9A5AB4D09995F)
+- **Live App:** [https://www.mathsfunzama.website/](https://www.mathsfunzama.website/)
+- **Live Sepolia Contract:** [`0x02Dc8392f0B7834F80bA2b0C4d938f3E31e62221`](https://sepolia.etherscan.io/address/0x02Dc8392f0B7834F80bA2b0C4d938f3E31e62221)
+- **Players:** 2 to 8 players per round (or play solo against the on-chain Encrypted Bot)
+- **Secret Guesses:** Each player submits an encrypted integer from `0` to `100`
+- **Winning Rule:** Closest guess to **2/3 of the group average** wins (ties go to the earliest submitter)
+- **On-Chain Math:** Scores are ranked confidentially with `Dᵢ = |3n·xᵢ − 2S|` without dividing encrypted values
+- **Full Privacy:** Individual guesses, the group sum, the average, and the 2/3 target remain **permanently encrypted on-chain** — only the Zama KMS–verified winner (`winnerIndex`) is decrypted and published via `FHE.checkSignatures(...)`
+
+---
+
+## Play Live
+
+1. Open [https://www.mathsfunzama.website/](https://www.mathsfunzama.website/) in a browser with **MetaMask** installed.
+2. **Connect:** Click **Connect wallet**. If MetaMask is on another network, click **Switch to Sepolia** (free Sepolia test ETH required).
+3. **Make your move:** Pick a round timer (`2`, `5`, or `10 min`), choose a secret number from `0` to `100`, and click **Encrypt & lock guess**. *(You can also paste a friend's room code or invite link to join an open round.)*
+4. **Waiting room:** You will see **Your move is locked.** with each player marked **Encrypted**. Share the room code / invite link for more players, or click **Finish with Encrypted Bot** to test solo right away.
+5. **Close & Reveal:** Once the timer hits `00:00` (or 8 players join), click **Close round**, then click **Reveal verified winner** to fetch the Zama KMS decryption proof and verify the winner on-chain.
 
 ---
 
 ## Project Structure
 
-- `contracts/` — `SecretAverage.sol` FHEVM smart contract
+- `contracts/` — `SecretAverage.sol` FHEVM smart contract (winner-only reveal)
 - `test/` — Hardhat unit tests for the smart contract
 - `relayer/` — Optional gasless sponsor relayer server (`0 ETH` fees for players)
 - `scripts/` & `deploy/` — Sepolia deployment scripts
 - `frontend/` — React + Vite + TypeScript browser app (MetaMask + Zama Relayer SDK)
-- `docs/` — Optional hardware protocol (`DEVICE_PROTOCOL.md`)
+- `docs/` — Project documentation and handoff notes
 
 ---
 
-## How to Run Locally (Step by Step)
+## Optional: Run & Verify Locally (For Developers)
 
 > **Windows PowerShell tip:** If Windows blocks `npm`, use `npm.cmd` instead of `npm` in every command below.
 
@@ -34,10 +46,12 @@ npm.cmd install
 npm.cmd run test
 ```
 
-### 2. Deploy the Contract to Sepolia Testnet
+### 2. Deploy Your Own Copy to Sepolia Testnet (Optional)
+
+Players using [https://www.mathsfunzama.website/](https://www.mathsfunzama.website/) do **not** need to deploy anything — everyone plays on the live contract above. If you want to deploy a separate instance:
 
 1. Copy `.env.example` to `.env` in the project root.
-2. Open `.env` and paste a **test-only** wallet private key into `PRIVATE_KEY=` (make sure it has a small amount of free Sepolia ETH).
+2. Open `.env` and paste a **test-only** wallet private key into `PRIVATE_KEY=` (make sure it has a small amount of free Sepolia ETH). Never commit `.env`.
 3. Run:
 
 ```powershell
@@ -46,30 +60,16 @@ npm.cmd run deploy:sepolia:script
 
 4. Copy the printed contract address (it starts with `0x...`).
 
-### 3. Start the Frontend App
+### 3. Build or Run the Frontend
 
 1. Open the `frontend` folder and copy `frontend/.env.example` to `frontend/.env`.
-2. Open `frontend/.env` and paste your contract address:
-
-```env
-VITE_CONTRACT_ADDRESS=0xYourDeployedContractAddressHere
-```
-
-3. Install frontend packages and start the local web server:
+2. Optionally set `VITE_CONTRACT_ADDRESS` (defaults to `0x02Dc8392f0B7834F80bA2b0C4d938f3E31e62221`) and `VITE_SEPOLIA_RPC_URL`.
+3. Install frontend packages and build or start the dev server:
 
 ```powershell
 cd frontend
 npm.cmd install
-npm.cmd run dev
+npm.cmd run build
 ```
 
-4. Open the local URL shown in the terminal (usually `http://localhost:5173`) in a browser with MetaMask installed.
-
----
-
-## What to Check in the Browser
-
-1. **Connect:** Click **Connect wallet**. If MetaMask is on Ethereum Mainnet or another chain, click **Switch to Sepolia**.
-2. **Start & Play:** Start a new round (2, 5, or 10 minutes), pick a number from `0` to `100`, and click **Lock in my secret guess**. Confirm the MetaMask popup.
-3. **Waiting:** Verify you see `"Your guess is encrypted and locked."` and your address in the player list with `Hidden 🔒`. Have a second MetaMask account submit a guess in the same round.
-4. **Close & Reveal:** Once the timer hits `00:00` (or 8 players join), click **Close round**, then click **Reveal winner** to verify the winner via Zama KMS while keeping all guesses, the group sum, and the average encrypted on-chain.
+You can also run `npm.cmd run dev` to preview changes locally before deploying to [https://www.mathsfunzama.website/](https://www.mathsfunzama.website/).
