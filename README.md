@@ -72,4 +72,4 @@ npm.cmd run dev
 1. **Connect:** Click **Connect wallet**. If MetaMask is on Ethereum Mainnet or another chain, click **Switch to Sepolia**.
 2. **Start & Play:** Start a new round (2, 5, or 10 minutes), pick a number from `0` to `100`, and click **Lock in my secret guess**. Confirm the MetaMask popup.
 3. **Waiting:** Verify you see `"Your guess is encrypted and locked."` and your address in the player list with `Hidden 🔒`. Have a second MetaMask account submit a guess in the same round.
-4. **Close & Reveal:** Once the timer hits `00:00` (or 8 players join), click **Close round**, then click **Reveal winner & average** to verify the winner and 2/3-average target.
+4. **Close & Reveal:** Once the timer hits `00:00` (or 8 players join), click **Close round**, then click **Reveal winner** to verify the winner via Zama KMS while keeping all guesses, the group sum, and the average encrypted on-chain.

@@ -167,7 +167,15 @@ export function App() {
       await action();
       await refreshAll();
     } catch (err) {
-      setError(formatFriendlyError(err));
+      const raw = err instanceof Error ? err.message : String(err);
+      const lower = raw.toLowerCase();
+      // 0x29e3b953 = RoundNotClosed() — happens if reveal is clicked again after the round already revealed.
+      if (lower.includes("0x29e3b953") || lower.includes("roundnotclosed")) {
+        await refreshAll();
+        setError(null);
+      } else {
+        setError(formatFriendlyError(err));
+      }
     } finally {
       setBusy(false);
       setTxStatus(null);
@@ -356,10 +364,9 @@ export function App() {
           <ResultCard
             roundId={game.roundId}
             winner={game.result.winner}
-            average={game.result.average}
-            totalSum={game.result.totalSum}
             players={game.players}
             userAddress={wallet.address}
+            contractAddress={activeContractAddress}
             busy={busy}
             onPlayNewRound={() => {
               setJoinedRoomId(null);

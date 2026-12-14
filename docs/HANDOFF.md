@@ -14,7 +14,7 @@
    - Uses `@fhevm/solidity` `^0.11.1` (`ZamaEthereumConfig`, `FHE.*`), Solidity `0.8.27` (`cancun`).
    - Supports 2–8 players, encrypted `externalEuint32` guesses clamped to `0–100` via `FHE.select`.
    - Computes winner confidentially using $D_i = |3n \cdot x_i - 2S|$ with strict `<` so ties go to the earliest submitter.
-   - Public decryption uses `FHE.makePubliclyDecryptable` on `encryptedWinnerIndex` and `encryptedSum`, verified on-chain with `FHE.checkSignatures`. Individual guesses stay encrypted forever.
+   - Public decryption uses `FHE.makePubliclyDecryptable` on `encryptedWinnerIndex` only, verified on-chain with `FHE.checkSignatures`. Individual guesses, the group sum, the average, and the 2/3 target stay encrypted on-chain forever.
    - Functions:
      - `startRound(uint256 deadline)`
      - `startAndSubmitGuess(uint256 durationSeconds, externalEuint32 encryptedGuess, bytes calldata inputProof)` (1-tx open + guess)
@@ -22,8 +22,8 @@
      - `submitGuess(uint256 roundId, externalEuint32 encryptedGuess, bytes calldata inputProof)`
      - `closeRound(uint256 roundId)` (after deadline or when 8 players join)
      - `closeWithBot(uint256 roundId)` (on-chain encrypted random bot using `FHE.randEuint8(128)` clamped to `0–100` + close in 1 tx when 1 player joined)
-     - `revealResult(uint256 roundId, uint8 winnerIndex, uint32 totalSum, bytes calldata decryptionProof)`
-     - View functions: `getRoundStatus`, `getPlayerCount`, `getDeadline`, `getPlayers`, `getResult`, `getEncryptedResultHandles`, `domainSeparator`, `hasSubmitted`, `nonces`, `currentRoundId`
+     - `revealResult(uint256 roundId, uint8 winnerIndex, bytes calldata decryptionProof)`
+     - View functions: `getRoundStatus`, `getPlayerCount`, `getDeadline`, `getPlayers`, `getResult`, `getEncryptedResultHandle`, `domainSeparator`, `hasSubmitted`, `nonces`, `currentRoundId`
      - Events: `RoundOpened`, `GuessSubmitted`, `RoundClosed`, `ResultRevealed`
 
 2. **Contract Tests & Linters:**
@@ -38,7 +38,7 @@
 4. **Frontend (`frontend/`):**
    - React 18 + Vite 6 + TypeScript + `ethers` `^6.16.0` + `@zama-fhe/relayer-sdk/web` `^0.4.1`.
    - `frontend/vite.config.ts` excludes `@zama-fhe/relayer-sdk` from `optimizeDeps` so `tfhe_bg.wasm` and `kms_lib_bg.wasm` resolve cleanly.
-   - `frontend/src/core/secretAverageClient.ts`: All MetaMask, Sepolia (`11155111`), Zama SDK encryption/decryption, in-browser `ContractFactory` deploy (`secretAverageArtifact.json`), `localStorage` address storage (`secret_average_contract_address_v3`), automatic gasless relayer detection + direct MetaMask fallback.
+   - `frontend/src/core/secretAverageClient.ts`: All MetaMask, Sepolia (`11155111`), Zama SDK encryption/decryption, in-browser `ContractFactory` deploy (`secretAverageArtifact.json`), `localStorage` address storage (`secret_average_contract_address_v4`), automatic gasless relayer detection + direct MetaMask fallback.
    - `frontend/src/core/roomCode.ts`: Portable room codes (`SA-<roundId>-<base36Address>`) and invite URLs (`?room=...`).
    - `frontend/src/inputs/InputSource.ts` & `ManualInputSource.ts`: Swappable `InputSource` interface (`getGuess()`, `onChange()`).
    - `frontend/src/device/DeviceStatus.ts`: Round 1 no-op stub ready for Round 2 Web Serial output.

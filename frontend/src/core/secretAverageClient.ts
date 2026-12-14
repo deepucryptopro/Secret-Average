@@ -5,7 +5,7 @@ import secretAverageArtifact from "./secretAverageArtifact.json";
 
 export const SEPOLIA_CHAIN_ID = 11155111;
 const SEPOLIA_CHAIN_ID_HEX = "0xaa36a7";
-const STORAGE_KEY = "secret_average_contract_address_v3";
+const STORAGE_KEY = "secret_average_contract_address_v4";
 export const BOT_ADDRESS = "0x0000000000000000000000000000000000000b07";
 
 export function isBotAddress(address: string): boolean {
@@ -13,7 +13,7 @@ export function isBotAddress(address: string): boolean {
 }
 
 const ENV_CONTRACT_ADDRESS = (import.meta.env.VITE_CONTRACT_ADDRESS ?? "").trim();
-const DEFAULT_SEPOLIA_CONTRACT_ADDRESS = "0xFc8c310B0bf1d4018Ff3742B13c9A5AB4D09995F";
+const DEFAULT_SEPOLIA_CONTRACT_ADDRESS = "0x02Dc8392f0B7834F80bA2b0C4d938f3E31e62221";
 const SEPOLIA_RPC_URL = (
   import.meta.env.VITE_SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com"
 ).trim();
@@ -32,15 +32,15 @@ const SECRET_AVERAGE_ABI = [
   "function submitGuessFor(uint256 roundId, address player, bytes32 encryptedGuess, bytes inputProof, uint256 sigDeadline, bytes signature)",
   "function closeRound(uint256 roundId)",
   "function closeWithBot(uint256 roundId)",
-  "function revealResult(uint256 roundId, uint8 winnerIndex, uint32 totalSum, bytes decryptionProof)",
+  "function revealResult(uint256 roundId, uint8 winnerIndex, bytes decryptionProof)",
   "function getRoundStatus(uint256 roundId) view returns (uint8 phase, uint8 playerCount, uint256 deadline)",
   "function getPlayers(uint256 roundId) view returns (address[])",
-  "function getResult(uint256 roundId) view returns (bool isRevealed, address winner, uint8 winnerIndex, uint32 average, uint32 totalSum)",
-  "function getEncryptedResultHandles(uint256 roundId) view returns (bytes32 winnerIndexHandle, bytes32 sumHandle)",
+  "function getResult(uint256 roundId) view returns (bool isRevealed, address winner, uint8 winnerIndex)",
+  "function getEncryptedResultHandle(uint256 roundId) view returns (bytes32 winnerIndexHandle)",
   "event RoundOpened(uint256 indexed roundId, uint256 indexed deadline, address indexed opener)",
   "event GuessSubmitted(uint256 indexed roundId, address indexed player, uint8 indexed playerCount)",
   "event RoundClosed(uint256 indexed roundId, uint8 indexed playerCount)",
-  "event ResultRevealed(uint256 indexed roundId, address indexed winner, uint8 indexed winnerIndex, uint32 average, uint32 totalSum)",
+  "event ResultRevealed(uint256 indexed roundId, address indexed winner, uint8 indexed winnerIndex)",
 ] as const;
 
 export type RoundPhase = "none" | "open" | "closed" | "revealed";
@@ -74,8 +74,6 @@ export interface GameSnapshot {
     isRevealed: boolean;
     winner: string;
     winnerIndex: number;
-    average: number;
-    totalSum: number;
   } | null;
 }
 
@@ -450,7 +448,7 @@ export async function fetchGameState(
   const [statusTuple, playersRaw, resultTuple, submitted] = await Promise.all([
     contract.getRoundStatus(targetRoundBig) as Promise<[bigint, bigint, bigint]>,
     contract.getPlayers(targetRoundBig) as Promise<string[]>,
-    contract.getResult(targetRoundBig) as Promise<[boolean, string, bigint, bigint, bigint]>,
+    contract.getResult(targetRoundBig) as Promise<[boolean, string, bigint]>,
     userAddress ? (contract.hasSubmitted(targetRoundBig, userAddress) as Promise<boolean>) : Promise.resolve(false),
   ]);
 
@@ -482,8 +480,6 @@ export async function fetchGameState(
           isRevealed: true,
           winner: resultTuple[1],
           winnerIndex: Number(resultTuple[2]),
-          average: Number(resultTuple[3]),
-          totalSum: Number(resultTuple[4]),
         }
       : null,
   };
@@ -701,28 +697,24 @@ export async function finishRoundWithBot(roundId: number, onStatus?: (message: s
 export async function decryptAndRevealResult(roundId: number, onStatus?: (message: string) => void): Promise<void> {
   const contract = await getReadContract();
 
-  onStatus?.("Reading encrypted winner handles from Sepolia...");
-  const [winnerHandle, sumHandle] = (await contract.getEncryptedResultHandles(roundId)) as [string, string];
+  onStatus?.("Reading encrypted winner handle from Sepolia...");
+  const winnerHandle = (await contract.getEncryptedResultHandle(roundId)) as string;
 
   onStatus?.("Loading Zama decryption tools...");
   const instance = await getFhevmInstance();
 
   onStatus?.("Requesting public decryption proof from Zama KMS...");
-  const decrypted = await instance.publicDecrypt([winnerHandle, sumHandle]);
+  const decrypted = await instance.publicDecrypt([winnerHandle]);
 
   const rawWinner =
     decrypted.clearValues[winnerHandle as `0x${string}`] ??
     decrypted.clearValues[winnerHandle.toLowerCase() as `0x${string}`];
-  const rawSum =
-    decrypted.clearValues[sumHandle as `0x${string}`] ??
-    decrypted.clearValues[sumHandle.toLowerCase() as `0x${string}`];
 
-  if (rawWinner === undefined || rawSum === undefined) {
-    throw new Error("Could not read decrypted values from Zama KMS response. Please try again.");
+  if (rawWinner === undefined) {
+    throw new Error("Could not read decrypted winner from Zama KMS response. Please try again.");
   }
 
   const winnerIndex = Number(rawWinner);
-  const totalSum = Number(rawSum);
 
   const relayer = await getRelayerStatus();
   if (relayer.available) {
@@ -731,7 +723,6 @@ export async function decryptAndRevealResult(roundId: number, onStatus?: (messag
       contractAddress: getContractAddress(),
       roundId,
       winnerIndex,
-      totalSum,
       decryptionProof: decrypted.decryptionProof,
     });
     return;
@@ -739,7 +730,7 @@ export async function decryptAndRevealResult(roundId: number, onStatus?: (messag
 
   const writeContract = await getWriteContract();
   onStatus?.("Please confirm publishing the winner in MetaMask...");
-  const tx = await writeContract.revealResult(roundId, winnerIndex, totalSum, decrypted.decryptionProof);
+  const tx = await writeContract.revealResult(roundId, winnerIndex, decrypted.decryptionProof);
   onStatus?.("Verifying decryption proof on-chain...");
   await tx.wait();
 }
@@ -782,6 +773,9 @@ export function formatFriendlyError(err: unknown): string {
   }
   if (lower.includes("previousroundactive")) {
     return "Please finish or reveal the current round before starting a new one.";
+  }
+  if (lower.includes("roundnotclosed") || lower.includes("0x29e3b953")) {
+    return "This round has already been revealed.";
   }
   if (lower.includes("insufficient funds")) {
     return "Not enough Sepolia ETH to pay for gas.";

@@ -24,16 +24,15 @@ async function encryptGuess(contractAddress: string, signer: HardhatEthersSigner
 }
 
 async function decryptAndReveal(contract: SecretAverage, roundId: bigint) {
-  const [winnerHandle, sumHandle] = await contract.getEncryptedResultHandles(roundId);
-  const decrypted = await fhevm.publicDecrypt([winnerHandle, sumHandle]);
+  const winnerHandle = await contract.getEncryptedResultHandle(roundId);
+  const decrypted = await fhevm.publicDecrypt([winnerHandle]);
 
   const winnerIndex = Number(decrypted.clearValues[winnerHandle as `0x${string}`]);
-  const totalSum = Number(decrypted.clearValues[sumHandle as `0x${string}`]);
 
-  const tx = await contract.revealResult(roundId, winnerIndex, totalSum, decrypted.decryptionProof);
+  const tx = await contract.revealResult(roundId, winnerIndex, decrypted.decryptionProof);
   await tx.wait();
 
-  return { winnerIndex, totalSum, tx };
+  return { winnerIndex, tx };
 }
 
 describe("SecretAverage", function () {
@@ -97,22 +96,25 @@ describe("SecretAverage", function () {
     const [phaseBeforeReveal] = await contract.getRoundStatus(1n);
     expect(phaseBeforeReveal).to.eq(1); // Phase.Closed
 
-    // Public decryption + on-chain verification
-    const [winnerHandle, sumHandle] = await contract.getEncryptedResultHandles(1n);
-    const decrypted = await fhevm.publicDecrypt([winnerHandle, sumHandle]);
+    // Public decryption of winner index ONLY (sum, average, and guesses remain encrypted)
+    const winnerHandle = await contract.getEncryptedResultHandle(1n);
+    const decrypted = await fhevm.publicDecrypt([winnerHandle]);
     const winnerIndex = Number(decrypted.clearValues[winnerHandle as `0x${string}`]);
-    const totalSum = Number(decrypted.clearValues[sumHandle as `0x${string}`]);
 
-    await expect(contract.revealResult(1n, winnerIndex, totalSum, decrypted.decryptionProof))
+    await expect(contract.revealResult(1n, winnerIndex, decrypted.decryptionProof))
       .to.emit(contract, "ResultRevealed")
-      .withArgs(1n, signers.bob.address, 1, 40, 120);
+      .withArgs(1n, signers.bob.address, 1);
 
-    const [isRevealed, winner, idx, average, sum] = await contract.getResult(1n);
+    const [isRevealed, winner, idx] = await contract.getResult(1n);
     expect(isRevealed).to.eq(true);
     expect(winner).to.eq(signers.bob.address);
     expect(idx).to.eq(1);
-    expect(average).to.eq(40);
-    expect(sum).to.eq(120);
+
+    // Calling revealResult a second time reverts with RoundNotClosed()
+    await expect(contract.revealResult(1n, winnerIndex, decrypted.decryptionProof)).to.be.revertedWithCustomError(
+      contract,
+      "RoundNotClosed",
+    );
   });
 
   it("breaks ties in favor of the earliest submitter", async function () {
@@ -137,11 +139,9 @@ describe("SecretAverage", function () {
     await contract.closeRound(1n);
     await decryptAndReveal(contract, 1n);
 
-    const [, winner, winnerIndex, average, totalSum] = await contract.getResult(1n);
+    const [, winner, winnerIndex] = await contract.getResult(1n);
     expect(winner).to.eq(signers.bob.address);
     expect(winnerIndex).to.eq(1);
-    expect(average).to.eq(30);
-    expect(totalSum).to.eq(90);
   });
 
   it("rejects duplicate submissions from the same address in one round", async function () {
@@ -174,9 +174,7 @@ describe("SecretAverage", function () {
     await contract.closeRound(1n);
     await decryptAndReveal(contract, 1n);
 
-    const [, winner, winnerIndex, average, totalSum] = await contract.getResult(1n);
-    expect(totalSum).to.eq(150);
-    expect(average).to.eq(75);
+    const [, winner, winnerIndex] = await contract.getResult(1n);
     expect(winner).to.eq(signers.bob.address);
     expect(winnerIndex).to.eq(1);
   });
@@ -222,9 +220,7 @@ describe("SecretAverage", function () {
     await expect(contract.closeRound(1n)).to.emit(contract, "RoundClosed").withArgs(1n, 8);
     await decryptAndReveal(contract, 1n);
 
-    const [, winner, winnerIndex, average, totalSum] = await contract.getResult(1n);
-    expect(totalSum).to.eq(320);
-    expect(average).to.eq(40);
+    const [, winner, winnerIndex] = await contract.getResult(1n);
     expect(winnerIndex).to.eq(3);
     expect(winner).to.eq(signers.players[3].address);
   });
@@ -242,11 +238,11 @@ describe("SecretAverage", function () {
     await time.increaseTo(deadline + 1);
     await contract.closeRound(1n);
 
-    const [winnerHandle, sumHandle] = await contract.getEncryptedResultHandles(1n);
-    const decrypted = await fhevm.publicDecrypt([winnerHandle, sumHandle]);
+    const winnerHandle = await contract.getEncryptedResultHandle(1n);
+    const decrypted = await fhevm.publicDecrypt([winnerHandle]);
 
     // Try claiming Bob (index 1) won instead of Alice (index 0)
-    await expect(contract.revealResult(1n, 1, 100, decrypted.decryptionProof)).to.be.reverted;
+    await expect(contract.revealResult(1n, 1, decrypted.decryptionProof)).to.be.reverted;
   });
 
   it("starts a round and submits the first guess in 1 transaction", async function () {
@@ -272,10 +268,7 @@ describe("SecretAverage", function () {
       .and.to.emit(contract, "RoundClosed")
       .withArgs(1n, 2);
 
-    const { totalSum } = await decryptAndReveal(contract, 1n);
-    const botGuess = totalSum - 40;
-    expect(botGuess).to.be.greaterThanOrEqual(0);
-    expect(botGuess).to.be.lessThanOrEqual(100);
+    await decryptAndReveal(contract, 1n);
 
     const [isRevealed, winner] = await contract.getResult(1n);
     expect(isRevealed).to.eq(true);
@@ -376,11 +369,9 @@ describe("SecretAverage", function () {
     await decryptAndReveal(contract, 1n);
 
     // Avg = (20+70)/2 = 45, 2/3 avg = 30 -> Alice (20) is closer than Bob (70).
-    const [isRevealed, winner, , average, totalSum] = await contract.getResult(1n);
+    const [isRevealed, winner] = await contract.getResult(1n);
     expect(isRevealed).to.eq(true);
     expect(winner).to.eq(signers.alice.address);
-    expect(average).to.eq(45);
-    expect(totalSum).to.eq(90);
   });
 
   it("rejects replayed or forged EIP-712 gasless permits", async function () {

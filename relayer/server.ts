@@ -22,7 +22,7 @@ const SECRET_AVERAGE_ABI = [
   "function submitGuessFor(uint256 roundId, address player, bytes32 encryptedGuess, bytes inputProof, uint256 sigDeadline, bytes signature)",
   "function closeRound(uint256 roundId)",
   "function closeWithBot(uint256 roundId)",
-  "function revealResult(uint256 roundId, uint8 winnerIndex, uint32 totalSum, bytes decryptionProof)",
+  "function revealResult(uint256 roundId, uint8 winnerIndex, bytes decryptionProof)",
 ] as const;
 
 // Serialize relayer transactions so concurrent requests never clash on wallet nonce.
@@ -129,12 +129,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (req.url === "/api/reveal") {
-        const tx = await contract.revealResult(
-          body.roundId,
-          body.winnerIndex,
-          body.totalSum,
-          body.decryptionProof,
-        );
+        const tx = await contract.revealResult(body.roundId, body.winnerIndex, body.decryptionProof);
         const receipt = await tx.wait();
         return receipt.hash as string;
       }

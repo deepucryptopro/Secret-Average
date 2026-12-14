@@ -51,8 +51,6 @@ contract SecretAverage is ZamaEthereumConfig {
         euint8 encryptedWinnerIndex;
         address winner;
         uint8 winnerIndex;
-        uint32 revealedSum;
-        uint32 revealedAverage;
     }
 
     /// @notice ID of the latest round (starts at 0 before the first round).
@@ -88,19 +86,11 @@ contract SecretAverage is ZamaEthereumConfig {
     /// @param playerCount Total players in the round.
     event RoundClosed(uint256 indexed roundId, uint8 indexed playerCount);
 
-    /// @notice Emitted when the winner and average are verified and revealed on-chain.
+    /// @notice Emitted when the winner is verified and revealed on-chain (guesses, sum, and average remain encrypted).
     /// @param roundId The revealed round ID.
     /// @param winner Address of the winning player.
     /// @param winnerIndex Zero-based index of the winner in the players list.
-    /// @param average Revealed integer average of all clamped guesses.
-    /// @param totalSum Revealed sum of all clamped guesses.
-    event ResultRevealed(
-        uint256 indexed roundId,
-        address indexed winner,
-        uint8 indexed winnerIndex,
-        uint32 average,
-        uint32 totalSum
-    );
+    event ResultRevealed(uint256 indexed roundId, address indexed winner, uint8 indexed winnerIndex);
 
     // -------------------------------------------------------------------------
     // Custom Errors
@@ -296,17 +286,12 @@ contract SecretAverage is ZamaEthereumConfig {
         _finalizeClose(roundId, r, 2);
     }
 
-    /// @notice Verifies the off-chain KMS public decryption proof and stores the public winner & average.
+    /// @notice Verifies the off-chain KMS public decryption proof and stores ONLY the public winner.
+    /// @dev Individual guesses, sum, and average remain permanently encrypted on-chain.
     /// @param roundId The closed round ID.
     /// @param winnerIndex Decrypted index (0..n-1) of the winning player.
-    /// @param totalSum Decrypted sum of all clamped guesses.
     /// @param decryptionProof KMS cryptographic proof returned by Zama SDK `publicDecrypt`.
-    function revealResult(
-        uint256 roundId,
-        uint8 winnerIndex,
-        uint32 totalSum,
-        bytes calldata decryptionProof
-    ) external {
+    function revealResult(uint256 roundId, uint8 winnerIndex, bytes calldata decryptionProof) external {
         Round storage r = _getRoundOrRevert(roundId);
 
         if (r.phase != Phase.Closed) {
@@ -316,23 +301,20 @@ contract SecretAverage is ZamaEthereumConfig {
             revert InvalidWinnerIndex();
         }
 
-        // Handle order MUST match the order passed to publicDecrypt off-chain: [winnerIndex, sum].
-        bytes32[] memory handles = new bytes32[](2);
+        // Only the winner index handle is decrypted and verified; sum & average stay private.
+        bytes32[] memory handles = new bytes32[](1);
         handles[0] = FHE.toBytes32(r.encryptedWinnerIndex);
-        handles[1] = FHE.toBytes32(r.encryptedSum);
 
-        bytes memory abiEncodedCleartexts = abi.encode(winnerIndex, totalSum);
+        bytes memory abiEncodedCleartexts = abi.encode(winnerIndex);
 
-        // Reverts automatically if the KMS proof does not match the handles and cleartexts.
+        // Reverts automatically if the KMS proof does not match the handle and cleartext.
         FHE.checkSignatures(handles, abiEncodedCleartexts, decryptionProof);
 
         r.phase = Phase.Revealed;
         r.winnerIndex = winnerIndex;
         r.winner = r.players[winnerIndex];
-        r.revealedSum = totalSum;
-        r.revealedAverage = uint32(totalSum / r.players.length);
 
-        emit ResultRevealed(roundId, r.winner, winnerIndex, r.revealedAverage, totalSum);
+        emit ResultRevealed(roundId, r.winner, winnerIndex);
     }
 
     // -------------------------------------------------------------------------
@@ -390,33 +372,24 @@ contract SecretAverage is ZamaEthereumConfig {
         return r.players;
     }
 
-    /// @notice Returns the public result once revealed.
+    /// @notice Returns the public result once revealed (guesses, sum, and average remain encrypted).
     /// @param roundId The round ID to inspect.
     /// @return isRevealed True if the round has been revealed on-chain.
     /// @return winner Address of the winning player (zero address if not revealed).
     /// @return winnerIndex Zero-based index of the winner.
-    /// @return average Revealed integer average of all guesses.
-    /// @return totalSum Revealed sum of all guesses.
     function getResult(
         uint256 roundId
-    )
-        external
-        view
-        returns (bool isRevealed, address winner, uint8 winnerIndex, uint32 average, uint32 totalSum)
-    {
+    ) external view returns (bool isRevealed, address winner, uint8 winnerIndex) {
         Round storage r = _getRoundOrRevert(roundId);
-        return (r.phase == Phase.Revealed, r.winner, r.winnerIndex, r.revealedAverage, r.revealedSum);
+        return (r.phase == Phase.Revealed, r.winner, r.winnerIndex);
     }
 
-    /// @notice Returns the bytes32 ciphertext handles needed for off-chain `publicDecrypt`.
+    /// @notice Returns the bytes32 ciphertext handle needed for off-chain `publicDecrypt` of the winner only.
     /// @param roundId The round ID to inspect.
     /// @return winnerIndexHandle Handle for the encrypted winner index.
-    /// @return sumHandle Handle for the encrypted sum of guesses.
-    function getEncryptedResultHandles(
-        uint256 roundId
-    ) external view returns (bytes32 winnerIndexHandle, bytes32 sumHandle) {
+    function getEncryptedResultHandle(uint256 roundId) external view returns (bytes32 winnerIndexHandle) {
         Round storage r = _getRoundOrRevert(roundId);
-        return (FHE.toBytes32(r.encryptedWinnerIndex), FHE.toBytes32(r.encryptedSum));
+        return FHE.toBytes32(r.encryptedWinnerIndex);
     }
 
     // -------------------------------------------------------------------------
@@ -485,9 +458,9 @@ contract SecretAverage is ZamaEthereumConfig {
         r.encryptedWinnerIndex = bestIdx;
         r.phase = Phase.Closed;
 
-        // Mark ONLY the winner index and sum as publicly decryptable.
+        // Mark ONLY the winner index as publicly decryptable.
+        // All individual guesses, the group sum, and the average stay encrypted forever.
         FHE.makePubliclyDecryptable(r.encryptedWinnerIndex);
-        FHE.makePubliclyDecryptable(r.encryptedSum);
 
         emit RoundClosed(roundId, n);
     }

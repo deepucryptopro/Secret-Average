@@ -75,7 +75,7 @@ export function WaitingCard({
           ? "The round is closed. Click below to fetch the Zama decryption proof and publish the winner."
           : emptyAndExpired
             ? "No players joined before the timer ended."
-            : "All submitted guesses stay hidden on-chain until the round closes."}
+            : "All guesses, the group sum, and the average stay encrypted on-chain permanently."}
       </p>
 
       {phase === "open" && !isTimeUp && !isFull && roomCode && (
@@ -126,7 +126,7 @@ export function WaitingCard({
 
       {phase === "closed" ? (
         <button className="btn-primary" type="button" onClick={onRevealResult} disabled={busy}>
-          {busy ? "Decrypting & revealing..." : "Reveal winner & average"}
+          {busy ? "Decrypting & revealing..." : "Reveal winner"}
         </button>
       ) : emptyAndExpired ? (
         <button className="btn-primary" type="button" onClick={onPlayNewRound} disabled={busy}>

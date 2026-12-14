@@ -433,6 +433,59 @@ body {
   color: var(--text);
 }
 
+.stat-encrypted {
+  font-size: 1.25rem;
+  color: var(--accent);
+}
+
+.stat-sub {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.verify-box {
+  background: #0e1420;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.verify-title {
+  margin: 0;
+  font-size: 0.98rem;
+  color: var(--text);
+}
+
+.verify-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.45;
+}
+
+.verify-link {
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.verify-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+
 .status-banner {
   display: flex;
   align-items: center;
